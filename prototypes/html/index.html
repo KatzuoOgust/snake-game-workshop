@@ -1,0 +1,167 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Snake</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    background: #0f1115;
+    color: #e6e6e6;
+    font-family: ui-monospace, "Cascadia Mono", Menlo, Consolas, monospace;
+  }
+  .hud {
+    display: flex;
+    gap: 24px;
+    font-size: 16px;
+  }
+  .hud b { color: #6ee07a; }
+  canvas {
+    background: #171a21;
+    border: 2px solid #2a2f3a;
+    image-rendering: pixelated;
+  }
+  .status {
+    height: 1.4em;
+    font-size: 14px;
+    color: #f08080;
+  }
+  .hint { color: #6b7280; font-size: 12px; }
+</style>
+</head>
+<body>
+  <div class="hud">
+    <span>score <b id="score">0</b></span>
+    <span>best <b id="best">0</b></span>
+  </div>
+  <canvas id="board" width="400" height="400"></canvas>
+  <div class="status" id="status"></div>
+  <div class="hint">arrows / wasd to steer · space to pause · enter to restart</div>
+
+<script>
+(() => {
+  const CELL = 20, COLS = 20, ROWS = 20;
+  const canvas = document.getElementById('board');
+  const ctx = canvas.getContext('2d');
+  const scoreEl = document.getElementById('score');
+  const bestEl = document.getElementById('best');
+  const statusEl = document.getElementById('status');
+
+  let snake, dir, nextDir, food, score, best, alive, paused;
+  let timer = null;
+  const SPEED = 120; // ms per tick
+
+  best = Number(localStorage.getItem('snake-best') || 0);
+  bestEl.textContent = best;
+
+  function reset() {
+    snake = [{ x: 9, y: 10 }, { x: 8, y: 10 }, { x: 7, y: 10 }];
+    dir = { x: 1, y: 0 };
+    nextDir = dir;
+    score = 0;
+    alive = true;
+    paused = false;
+    scoreEl.textContent = score;
+    statusEl.textContent = '';
+    placeFood();
+    draw();
+  }
+
+  function placeFood() {
+    do {
+      food = { x: rand(COLS), y: rand(ROWS) };
+    } while (snake.some(s => s.x === food.x && s.y === food.y));
+  }
+
+  function rand(n) { return Math.floor(Math.random() * n); }
+
+  function step() {
+    if (!alive || paused) return;
+    dir = nextDir;
+    const head = { x: snake[0].x + dir.x, y: snake[0].y + dir.y };
+
+    // wall collision
+    if (head.x < 0 || head.x >= COLS || head.y < 0 || head.y >= ROWS) {
+      return gameOver();
+    }
+    // self collision
+    if (snake.some(s => s.x === head.x && s.y === head.y)) {
+      return gameOver();
+    }
+
+    snake.unshift(head);
+    if (head.x === food.x && head.y === food.y) {
+      score++;
+      scoreEl.textContent = score;
+      if (score > best) {
+        best = score;
+        bestEl.textContent = best;
+        localStorage.setItem('snake-best', best);
+      }
+      placeFood();
+    } else {
+      snake.pop();
+    }
+    draw();
+  }
+
+  function gameOver() {
+    alive = false;
+    statusEl.textContent = 'game over — press enter to restart';
+    draw();
+  }
+
+  function draw() {
+    ctx.fillStyle = '#171a21';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // food
+    ctx.fillStyle = '#f08080';
+    ctx.fillRect(food.x * CELL, food.y * CELL, CELL - 1, CELL - 1);
+
+    // snake
+    snake.forEach((s, i) => {
+      ctx.fillStyle = i === 0 ? '#6ee07a' : '#3d9b50';
+      ctx.fillRect(s.x * CELL, s.y * CELL, CELL - 1, CELL - 1);
+    });
+  }
+
+  function togglePause() {
+    if (!alive) return;
+    paused = !paused;
+    statusEl.textContent = paused ? 'paused' : '';
+  }
+
+  const KEYS = {
+    ArrowUp: { x: 0, y: -1 },    w: { x: 0, y: -1 },
+    ArrowDown: { x: 0, y: 1 },   s: { x: 0, y: 1 },
+    ArrowLeft: { x: -1, y: 0 },  a: { x: -1, y: 0 },
+    ArrowRight: { x: 1, y: 0 },  d: { x: 1, y: 0 },
+  };
+
+  document.addEventListener('keydown', e => {
+    if (e.key === ' ') { e.preventDefault(); togglePause(); return; }
+    if (e.key === 'Enter') { reset(); return; }
+    const d = KEYS[e.key];
+    if (!d) return;
+    e.preventDefault();
+    // no 180-degree reversal
+    if (d.x === -dir.x && d.y === -dir.y) return;
+    nextDir = d;
+  });
+
+  reset();
+  timer = setInterval(step, SPEED);
+})();
+</script>
+</body>
+</html>
